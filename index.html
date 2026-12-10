@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<title>麻雀計分板</title>
+<meta name="claude:search" content="香港麻雀與台灣麻將的計分板。先選擇港式或台式、輸入四位玩家名稱，再按玩家記錄胡牌（自摸或出銃，1至10番），按結束後顯示每位玩家的輸贏明細與總分。介面為繁體中文，適合手機使用。">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="麻雀計分"><meta name="theme-color" content="#1d6b4a">
+<style>
+:root{--bg:#f4efe6;--card:#fffdf8;--ink:#1f2a24;--mut:#6b746d;--g:#1d6b4a;--r:#c0392b;--line:#e3dccd;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#121a16;--card:#1b2620;--ink:#eee9dc;--mut:#98a39b;--g:#4fc08d;--r:#ef6f60;--line:#2c3a32}}
+*{box-sizing:border-box}html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.4 -apple-system,"PingFang TC","Noto Sans TC",sans-serif;max-width:520px;margin:auto;padding:16px}
+h1{font-size:22px;margin:4px 0 14px;letter-spacing:2px}h2{font-size:15px;color:var(--mut);margin:18px 0 8px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px}
+.seg{display:flex;gap:8px}.seg button{flex:1}
+button{font:inherit;color:var(--ink);background:var(--card);border:1.5px solid var(--line);border-radius:12px;padding:12px;cursor:pointer}
+button.on{background:var(--g);color:#fff;border-color:var(--g)}
+button.main{background:var(--g);color:#fff;border-color:var(--g);width:100%;font-weight:700;margin-top:16px}
+button.end{background:var(--r);color:#fff;border-color:var(--r);font-weight:700}
+input{font:inherit;width:100%;padding:11px;border-radius:10px;border:1.5px solid var(--line);background:var(--card);color:var(--ink);margin-bottom:8px}
+.row{display:flex;gap:8px}.row>*{flex:1}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.pl{text-align:center;padding:16px 8px}.pl b{font-size:18px;display:block}.pl .s{font-size:26px;font-weight:700;margin-top:4px}
+.pos{color:var(--g)}.neg{color:var(--r)}
+.log div{padding:8px 0;border-bottom:1px solid var(--line);font-size:14px}
+.mask{position:fixed;inset:0;background:#0007;display:flex;align-items:flex-end;justify-content:center;z-index:9}
+.sheet{background:var(--card);width:100%;max-width:520px;border-radius:20px 20px 0 0;padding:18px 16px calc(18px + env(safe-area-inset-bottom,0px))}
+.fan{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;margin:8px 0}.fan button{padding:14px 0;font-weight:700;font-size:15px}
+.sm{font-size:13px;color:var(--mut)}body{font-variant-numeric:tabular-nums;-webkit-tap-highlight-color:transparent}button:active{transform:scale(.97)}.x{color:var(--r);background:none;border:0;padding:4px 8px;font-size:13px;float:right}.tot{display:flex;justify-content:space-between;align-items:center}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script>
+var HK=[2,4,8,16,24,32,48,64,96,128,192,256];
+var S={screen:'setup',style:'hk',names:['','','',''],unit:1,base:30,tai:10,rounds:[]};
+try{var sv=localStorage.getItem('mj1');if(sv){S=JSON.parse(sv)}}catch(e){}
+var M=null; // modal {w,self,from,fan}
+function sim(){var d=0,s=0,w=0;S.rounds.forEach(function(r){r.d=d;r.s=s;if(r.draw||r.w===d){s++}else{s=0;d=(d+1)%4;if(d===0)w=(w+1)%4}});return{d:d,s:s,w:w}}
+function draw(){S.rounds.push({draw:1});save();render()}
+function save(){try{localStorage.setItem('mj1',JSON.stringify(S))}catch(e){}}
+function esc(s){return String(s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+function nm(i){return S.names[i]}
+function val(r,p){var f=r.fan;if(S.style==='hk')return HK[f-1]*S.unit;var t=f+(r.from==null?1:0);if(r.w===r.d||p===r.d)t+=1+2*(r.s||0);return S.base+S.tai*t}
+function tx(r){var o=[],v;if(r.draw)return o;v=val(r,r.from);
+ if(r.from==null){for(var i=0;i<4;i++)if(i!==r.w){var q=val(r,i);o.push([i,r.w,S.style==='hk'?Math.ceil(q/2):q])}}
+ else o.push([r.from,r.w,v]);return o}
+function tot(){var t=[0,0,0,0];S.rounds.forEach(function(r){tx(r).forEach(function(x){t[x[0]]-=x[2];t[x[1]]+=x[2]})});return t}
+function fmt(n){return(n>0?'+':'')+n}
+function cls(n){return n>0?'pos':n<0?'neg':''}
+function unitL(){return S.style==='hk'?'番':'台'}
+function set(k,v){S[k]=v;save();render()}
+function start(){
+ var ns=document.querySelectorAll('.nm');var a=[];
+ for(var i=0;i<4;i++){a.push((ns[i].value||'').trim()||('玩家'+'東南西北'[i]))}
+ a=a.map(function(n,i){return a.indexOf(n)<i?n+(i+1):n});S.names=a;S.unit=Math.max(1,+document.getElementById('u').value||1);
+ if(S.style==='tw'){S.base=Math.max(0,+document.getElementById('b').value||0);S.tai=Math.max(0,+document.getElementById('t').value||0)}
+ S.rounds=[];S.screen='game';save();render()}
+function setup(){
+ var h='<h1>🀄 麻雀計分板</h1><h2>1. 選擇玩法</h2><div class="seg"><button class="'+(S.style==='hk'?'on':'')+'" onclick="set(\'style\',\'hk\')">港式麻雀<br><span class="sm" style="color:inherit">番數</span></button><button class="'+(S.style==='tw'?'on':'')+'" onclick="set(\'style\',\'tw\')">台灣麻將<br><span class="sm" style="color:inherit">底＋台</span></button></div><h2>2. 玩家名稱</h2><div class="card">';
+ for(var i=0;i<4;i++)h+='<input class="nm" maxlength="8" placeholder="'+'東南西北'[i]+'家名稱" value="'+esc(S.names[i])+'">';
+ h+='</div><h2>3. 計分設定</h2><div class="card">';
+ if(S.style==='hk')h+='<label class="sm">每單位金額（預設 1）</label><input id="u" type="number" inputmode="numeric" value="'+S.unit+'"><div class="sm">出銃：出銃者全付；自摸：三家各付一半。莊家不另加番。<br>1–12番：'+HK.join('、')+'</div>';
+ else h+='<input id="u" type="hidden" value="1"><div class="row"><div><label class="sm">底</label><input id="b" type="number" inputmode="numeric" value="'+S.base+'"></div><div><label class="sm">每台</label><input id="t" type="number" inputmode="numeric" value="'+S.tai+'"></div></div><div class="sm">每家付 底＋台數×每台；自摸自動加 1 台。莊家／連莊另加台（莊 1 台＋連莊每次 2 台，莊家收或付皆算）。</div>';
+ return h+'</div><button class="main" onclick="start()">開始計分</button>'}
+function game(){var cur=sim();
+ var t=tot();
+ var h='<div class="tot"><h1>'+(S.style==='hk'?'港式麻雀':'台灣麻將')+'</h1><button onclick="undo()"'+(S.rounds.length?'':' disabled')+'>↩ 撤銷</button></div><div class="card" style="margin-bottom:10px;text-align:center"><b>'+'東南西北'[cur.w]+'圈</b>　莊家：<b>'+esc(nm(cur.d))+'</b>'+(cur.s?'　連莊 '+cur.s:'')+'</div><div class="sm" style="margin-bottom:8px">點選玩家記錄胡牌</div><div class="grid">';
+ for(var i=0;i<4;i++)h+='<button class="pl" onclick="openM('+i+')"><span class="sm">'+'東南西北'[(i-cur.d+4)%4]+(i===cur.d?' · 莊':'')+'</span><b>'+esc(nm(i))+'</b><div class="s '+cls(t[i])+'">'+fmt(t[i])+'</div></button>';
+ h+='</div><button class="main" style="background:var(--card);color:var(--ink);border-color:var(--line);margin-top:10px" onclick="draw()">流局（莊家連莊）</button><h2>紀錄</h2><div class="card log">';
+ if(!S.rounds.length)h+='<div class="sm">暫無紀錄</div>';
+ S.rounds.slice().reverse().forEach(function(r,k){var n=S.rounds.length-k;if(r.draw){h+='<div>第'+n+'局　流局<button class="x" onclick="del('+(n-1)+')">'+(window.dl===n-1?'確認刪除':'刪除')+'</button></div>';return}
+  h+='<div>第'+n+'局　<b>'+esc(nm(r.w))+'</b> '+(r.from==null?'自摸':'食 '+esc(nm(r.from))+' 出銃')+' '+r.fan+unitL()+'　<b class="pos">+'+tx(r).reduce(function(a,x){return a+x[2]},0)+'</b><button class="x" onclick="del('+(n-1)+')">'+(window.dl===n-1?'確認刪除':'刪除')+'</button></div>'});
+ return h+'</div><button class="main end" onclick="set(\'screen\',\'end\')">結束 END</button><button class="main" style="background:var(--card);color:var(--ink);border-color:var(--line);margin-top:8px" onclick="if(window.rc){window.rc=0;S.rounds=[];set(\'screen\',\'setup\')}else{window.rc=1;this.textContent=\'再按一次確認（會清除紀錄）\'}">重新設定</button>'}
+function del(i){if(window.dl===i){window.dl=null;S.rounds.splice(i,1);save()}else window.dl=i;render()}
+function undo(){S.rounds.pop();save();render()}
+function openM(w){M={w:w,self:true,from:null,fan:0};render()}
+function modal(){
+ var h='<div class="mask" onclick="if(event.target===this){M=null;render()}"><div class="sheet"><div class="tot"><h2 style="margin:0;color:var(--ink);font-size:18px">'+esc(nm(M.w))+' 胡牌</h2><button onclick="M=null;render()">✕</button></div>';
+ h+='<div class="seg" style="margin-top:12px"><button class="'+(M.self?'on':'')+'" onclick="M.self=true;M.from=null;render()">自摸</button><button class="'+(!M.self?'on':'')+'" onclick="M.self=false;render()">出銃</button></div>';
+ if(!M.self){h+='<h2>邊位出銃？</h2><div class="seg">';for(var i=0;i<4;i++)if(i!==M.w)h+='<button class="'+(M.from===i?'on':'')+'" onclick="M.from='+i+';render()">'+esc(nm(i))+'</button>';h+='</div>'}
+ h+='<h2>選擇'+unitL()+'數</h2><div class="fan">';
+ for(var f=1;f<=12;f++)h+='<button class="'+(M.fan===f?'on':'')+'" onclick="M.fan='+f+';render()">'+f+unitL()+'</button>';
+ var ok=M.fan&&(M.self||M.from!=null),pv='';
+ if(ok){var c=sim(),r={w:M.w,from:M.self?null:M.from,fan:M.fan,d:c.d,s:c.s};pv='<div class="sm" style="text-align:center">'+tx(r).map(function(x){return esc(nm(x[0]))+' 付 '+x[2]}).join('　')+'</div>'}
+ return h+'</div>'+pv+'<button class="main" '+(ok?'':'disabled style="opacity:.4"')+' onclick="confirmM()">確認</button></div></div>'}
+function confirmM(){if(!(M.fan&&(M.self||M.from!=null)))return;S.rounds.push({w:M.w,from:M.self?null:M.from,fan:M.fan});M=null;save();render()}
+function end(){
+ var t=tot(),ord=[0,1,2,3].sort(function(a,b){return t[b]-t[a]});
+ var pair=[0,1,2,3].map(function(){return[0,0,0,0]}),win=[0,0,0,0],zm=[0,0,0,0],dc=[0,0,0,0];
+ S.rounds.forEach(function(r){if(r.draw)return;win[r.w]++;if(r.from==null)zm[r.w]++;else dc[r.from]++;tx(r).forEach(function(x){pair[x[1]][x[0]]+=x[2];pair[x[0]][x[1]]-=x[2]})});
+ var h='<h1>📊 結算</h1><div class="sm">共 '+S.rounds.length+' 局</div><h2>總分排名</h2><div class="card">';
+ ord.forEach(function(i,k){h+='<div class="tot" style="padding:8px 0"><span>'+'第'+(k+1)+'名'+' <b>'+esc(nm(i))+'</b> <span class="sm">胡'+win[i]+'（自摸'+zm[i]+'）出銃'+dc[i]+'</span></span><b class="'+cls(t[i])+'" style="font-size:20px">'+fmt(t[i])+'</b></div>'});
+ h+='</div><h2>輸贏明細</h2>';
+ ord.forEach(function(i){h+='<div class="card" style="margin-bottom:8px"><div class="tot"><b>'+esc(nm(i))+'</b><b class="'+cls(t[i])+'">'+fmt(t[i])+'</b></div>';
+  for(var j=0;j<4;j++)if(j!==i){var p=pair[i][j];h+='<div class="tot sm" style="padding-top:4px"><span>'+(p>0?'贏':p<0?'輸':'持平')+' '+esc(nm(j))+'</span><span class="'+cls(p)+'">'+fmt(p)+'</span></div>'}
+  h+='</div>'});
+ return h+'<button class="main" onclick="cp(this)">複製結算結果</button><button class="main" style="background:var(--card);color:var(--ink);border-color:var(--line);margin-top:8px" onclick="set(\'screen\',\'game\')">返回繼續</button><button class="main" style="background:var(--card);color:var(--ink);border-color:var(--line);margin-top:8px" onclick="S.rounds=[];set(\'screen\',\'setup\')">🔄 重新開始（返回主頁）</button>'}
+function cp(btn){var t=tot(),ord=[0,1,2,3].sort(function(a,b){return t[b]-t[a]});var s=(S.style==='hk'?'港式麻雀':'台灣麻將')+' 結算（'+S.rounds.length+'局）\n'+ord.map(function(i,k){return '第'+(k+1)+'名 '+nm(i)+' '+fmt(t[i])}).join('\n');function ok(){btn.textContent='已複製'}function fb(){var a=document.createElement('textarea');a.value=s;document.body.appendChild(a);a.select();try{document.execCommand('copy');ok()}catch(e){}a.remove()}try{navigator.clipboard.writeText(s).then(ok,fb)}catch(e){fb()}}
+function render(){
+ var a=document.getElementById('app');sim();
+ a.innerHTML=(S.screen==='setup'?setup():S.screen==='game'?game():end())+(M?modal():'');
+}
+render();
+</script>
+</body>
+</html>
