@@ -100,7 +100,7 @@ function end(){
 function cp(btn){var t=tot(),ord=[0,1,2,3].sort(function(a,b){return t[b]-t[a]});var s=(S.style==='hk'?'港式麻雀':'台灣麻將')+' 結算（'+S.rounds.length+'局）\n'+ord.map(function(i,k){return '第'+(k+1)+'名 '+nm(i)+' '+fmt(t[i])}).join('\n');function ok(){btn.textContent='已複製'}function fb(){var a=document.createElement('textarea');a.value=s;document.body.appendChild(a);a.select();try{document.execCommand('copy');ok()}catch(e){}a.remove()}try{navigator.clipboard.writeText(s).then(ok,fb)}catch(e){fb()}}
 function render(){
  var a=document.getElementById('app');sim();
- a.innerHTML=(S.screen==='setup'?setup():S.screen==='game'?game():end())+(M?modal():'');
+ a.innerHTML=(S.screen==='setup'?setup():S.screen==='game'?game():end())+'<div class="sm" style="text-align:center;margin:28px 0 8px">Made by Lu</div>'+(M?modal():'');
 }
 render();
 </script>
